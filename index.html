@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Download</title>
+<h1>App laden</h1>
+<p id="status">Lade …</p>
+<p><a id="link" hidden><button>App herunterladen</button></a></p>
+<p id="help" hidden>Danach Datei öffnen + „Installieren“ antippen. Fragt Android nach „unbekannten Apps“: erlauben.</p>
+<script type="module">
+const el = (id) => document.getElementById(id);
+async function load(name, key) {
+  const response = await fetch(name, { cache: "no-cache" });
+  if (!response.ok) throw new Error(response.status);
+  const data = new Uint8Array(await response.arrayBuffer());
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12));
+}
+try {
+  const raw = Uint8Array.from(atob(location.hash.slice(1).replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const { versionName } = JSON.parse(new TextDecoder().decode(await load("latest.bin", key)));
+  const apk = new Blob([await load("app.bin", key)], { type: "application/vnd.android.package-archive" });
+  el("link").href = URL.createObjectURL(apk);
+  el("link").download = `wckdnfc-${versionName}.apk`;
+  el("status").textContent = `Version ${versionName}, nur für Android.`;
+  el("link").hidden = el("help").hidden = false;
+} catch {
+  el("status").textContent = "Link ungültig oder keine Verbindung. QR-Code neu scannen.";
+}
+</script>
+</html>
